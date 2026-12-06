@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Desktop shortcut entry point. Delegates to the Python launcher (worktime/ui.py):
+#   worktime-ui          start (or reuse) the local server and open the app window
+#   worktime-ui stop     stop the server
+set -euo pipefail
+PROJECT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+cd "$PROJECT"
+export PYTHONPATH="$PROJECT${PYTHONPATH:+:$PYTHONPATH}"
+if [[ "${1:-}" == "stop" ]]; then
+  exec python3 -m worktime ui stop
+fi
+if ! python3 -m worktime ui --open; then
+  notify-send "Czas pracy" "Nie udalo sie uruchomic. Log: ~/.local/state/worktime/ui.log" 2>/dev/null || true
+  exit 1
+fi

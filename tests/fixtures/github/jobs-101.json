@@ -1,0 +1,14 @@
+{"total_count": 4, "jobs": [
+  {"id": 1011, "run_attempt": 1, "status": "completed", "conclusion": "failure", "name": "Build",
+   "started_at": "2026-11-20T09:00:00Z", "completed_at": "2026-11-20T09:02:01Z", "labels": ["ubuntu-latest"],
+   "runner_group_name": "GitHub Actions"},
+  {"id": 1012, "run_attempt": 2, "status": "completed", "conclusion": "success", "name": "Build",
+   "started_at": "2026-11-20T09:10:00Z", "completed_at": "2026-11-20T09:11:00Z", "labels": ["ubuntu-latest"],
+   "runner_group_name": "GitHub Actions"},
+  {"id": 1013, "run_attempt": 2, "status": "completed", "conclusion": "success", "name": "Windows",
+   "started_at": "2026-11-20T09:10:00Z", "completed_at": "2026-11-20T09:14:30Z", "labels": ["windows-latest"],
+   "runner_group_name": "GitHub Actions"},
+  {"id": 1014, "run_attempt": 2, "status": "completed", "conclusion": "skipped", "name": "Deploy",
+   "started_at": "2026-11-20T09:15:00Z", "completed_at": "2026-11-20T09:15:00Z", "labels": [],
+   "runner_group_name": null}
+]}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "key": "acme",
+  "client": "Acme",
+  "label": "Acme - online shop",
+  "start": "2026-11-01T00:00:00Z",
+  "end": null,
+  "archived": false,
+  "timezone": "Europe/Warsaw",
+  "members": ["ola"],
+  "repos": ["github.com/acme-example/shop"],
+  "path_names": ["acme-shop"],
+  "keywords": ["acme"],
+  "domains": ["acme.test"],
+  "data_remote": "default",
+  "billing_basis": "sum",
+  "rules": {},
+  "prior_periods": []
+}

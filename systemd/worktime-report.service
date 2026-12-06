@@ -1,0 +1,7 @@
+[Unit]
+Description=worktime daily report (Summit)
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=@REPO@
+ExecStart=/usr/bin/python3 -m worktime report --project summit

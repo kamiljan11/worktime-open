@@ -1,0 +1,2 @@
+{"parentUuid": null, "isSidechain": false, "type": "user", "uuid": "c-000042", "timestamp": "2026-11-20T08:00:00.000Z", "cwd": "/home/u/backup-of-summit-orders-old", "_label": "none:none", "message": {"role": "user", "content": "posprzątaj"}}
+{"parentUuid": null, "isSidechain": false, "type": "assistant", "uuid": "c-000043", "timestamp": "2026-11-20T08:02:00.000Z", "cwd": "/home/u/backup-of-summit-orders-old", "_label": "none:none", "message": {"role": "assistant", "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn"}}

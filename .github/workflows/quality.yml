@@ -1,0 +1,303 @@
+name: Quality Gate
+# Twarda sciana L3 — na KAZDY push i PR, niezaleznie kto/co pisalo kod.
+# Kroki npm pomijaja sie same w repo bez package.json (assets/placeholder).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read   # kod PR (testy) nie dostaje tokenu z zapisem — check pg-review nie do podrobienia z testu (security-review 2026-10-04)
+
+jobs:
+  quality:
+    name: Build + Lint + Typecheck + Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: hashFiles('package.json') != ''
+        with:
+          node-version: 20
+
+      - name: Install
+        if: hashFiles('package.json') != ''
+        run: npm ci || npm install
+
+      - name: Lint
+        if: hashFiles('package.json') != ''
+        run: npm run lint --if-present
+
+      - name: Typecheck
+        if: hashFiles('tsconfig.json') != ''
+        # Project references ("files": [] + "references", vite) => `tsc --noEmit` sprawdza NIC. Wtedy `tsc -b`.
+        run: |
+          if grep -q '"references"' tsconfig.json; then npx tsc -b; else npx tsc --noEmit; fi
+
+      - name: Tests
+        if: hashFiles('package.json') != ''
+        run: npm test --if-present -- --run
+
+      - name: Build
+        if: hashFiles('package.json') != ''
+        run: npm run build --if-present
+
+      - name: Coverage (jesli projekt ma prog)
+        if: hashFiles('package.json') != ''
+        run: npm run test:coverage --if-present -- --run
+
+      - name: Dependency audit (high+)
+        if: hashFiles('package-lock.json') != ''
+        env:
+          # Swiadome wyjatki GHSA:data-wygasniecia (Kamil 2026-10-05: braces 3.0.4 z poprawka nie istnieje w npm).
+          # Po dacie wyjatek wygasa i podatnosc znowu blokuje; kazda inna high/critical blokuje zawsze.
+          AUDIT_ALLOW: "GHSA-vfj7-8cjw-p6xm:2026-11-05"
+        run: |
+          npm audit --json > "$RUNNER_TEMP/audit.json" || true
+          node .github/scripts/audit-gate.mjs "$RUNNER_TEMP/audit.json"
+
+      - name: License check (copyleft blokuje sprzedaz)
+        if: hashFiles('package-lock.json') != ''
+        run: npx --yes license-checker-rseidelsohn --production --summary --failOn "GPL;AGPL;SSPL"
+
+      - name: "Code health: duplikacja (jscpd, informacyjnie)"
+        if: hashFiles('package.json') != ''
+        continue-on-error: true
+        run: npx --yes jscpd src --min-lines 10 --threshold 5 --reporters consoleFull || echo "::warning::Duplikacja kodu powyzej 5% — auto-improve/review maja to zmniejszac"
+
+      - name: "Code health: martwy kod (knip, informacyjnie)"
+        if: hashFiles('package.json') != ''
+        continue-on-error: true
+        run: npx --yes knip --no-exit-code --reporter compact || true
+
+  # Jezyki poza npm (2026-10-26, ADR-0010, pg/design.md › F.10). Kazdy krok odpala sie tylko, gdy repo ma manifest jezyka.
+  # Te same narzedzia co hooki lokalne (hooks/lib/lang-checkers.js); narzedzia z obrazu ubuntu-latest, bez akcji zewnetrznych.
+  # `name:` = wymagany check w bin/mas_branch_protect.py (POLYGLOT_CONTEXT) — zmiana nazwy tylko w obu miejscach naraz.
+  # Swiadome luki: C/C++ (brak wspolnego systemu budowania — dodaj krok cmake/make w repo), Deno edge fn (deno nie ma
+  # na obrazie; sprawdza hook lokalny), Java bez wrappera mvnw/gradlew (bez classpath javac daje szum).
+  # Second user works on Windows: locks (msvcrt), paths, CRLF, missing tz database are only caught there.
+  # Python from the runner image (no extra action); tzdata installed the same way `worktime setup` does it.
+  windows:
+    name: Windows (Python pytest + ruff)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Python — ruff + pytest
+        shell: pwsh
+        run: |
+          # pwsh only fails the step on the LAST command's exit code: check each native command
+          python --version
+          python -m pip install -q ruff==0.16.10 pytest==9.0.2 tzdata
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ruff check worktime tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pytest -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  polyglot:
+    name: Polyglot (Python/Go/Rust/CSharp/PHP/Java/Shell)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Python — ruff + pyright + pytest
+        if: hashFiles('pyproject.toml', 'requirements.txt') != ''
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && . "$RUNNER_TEMP/venv/bin/activate"
+          # wersje przypiete jak akcje po SHA (nowe wydanie ruff/pyright = nowe reguly = czerwone CI bez zmiany kodu)
+          pip install -q ruff==0.16.10 pytest==9.0.2
+          if [ -f requirements.txt ]; then pip install -q -r requirements.txt; fi
+          # pyproject bez [build-system] (sam ruff/pytest config) nie jest instalowalny — wtedy nic nie instalujemy, reszta dalej sprawdza
+          deps=0; [ -f requirements.txt ] && deps=1
+          if [ -f pyproject.toml ] && grep -q '^\[build-system\]' pyproject.toml; then
+            deps=1
+            if grep -qE '^dev *=|optional-dependencies' pyproject.toml; then pip install -q -e ".[dev]"; else pip install -q -e .; fi
+          fi
+          ruff check --extend-select B006,B008 .
+          # Bez zainstalowanych zaleznosci (poetry/uv bez [build-system]) pyright daje reportMissingImports = falszywa czerwien (ops r4)
+          if [ "$deps" -eq 1 ] || ! grep -qE '^dependencies *=|^\[tool\.poetry\.dependencies\]' pyproject.toml 2>/dev/null; then
+            npx --yes pyright@1.1.414
+          else echo "::warning::pyright pominiety: zaleznosci projektu nieinstalowalne (dodaj [build-system] albo requirements.txt)"; fi
+          # pytest exit 5 = brak testow (nie blad); kazdy inny != 0 = czerwone
+          rc=0; pytest -q || rc=$?
+          if [ "$rc" -eq 5 ]; then echo "::warning::pytest: brak testow (exit 5) — kod Pythona bez testu"; elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
+
+      - name: Go — gofmt + vet + test
+        if: hashFiles('go.mod') != ''
+        run: |
+          command -v go >/dev/null || PATH="$(ls -d /opt/hostedtoolcache/go/*/x64/bin | sort -V | tail -1):$PATH"
+          unformatted=$(gofmt -l .); if [ -n "$unformatted" ]; then echo "::error::gofmt: $unformatted"; exit 1; fi
+          go vet ./...
+          go test ./...
+
+      - name: Rust — clippy (-D warnings) + test
+        if: hashFiles('Cargo.toml') != ''
+        run: |
+          rustup component add clippy
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: C# — dotnet build (warnaserror) + test
+        if: hashFiles('**/*.csproj', '**/*.sln') != ''
+        run: |
+          # Bez .sln/.csproj w KORZENIU dotnet nie wie, co budowac (MSB1003) — ostrzezenie zamiast falszywej czerwieni wymaganego checka
+          if [ -z "$(ls ./*.sln ./*.csproj 2>/dev/null)" ]; then echo "::warning::C#: brak .sln/.csproj w korzeniu — dodaj .sln albo krok z working-directory"; exit 0; fi
+          dotnet build -warnaserror --nologo
+          dotnet test --no-build --nologo
+
+      - name: PHP — skladnia
+        if: hashFiles('composer.json', '**/*.php') != ''
+        run: git ls-files -z '*.php' | xargs -0 -r -n1 php -l
+
+      - name: Java — wrapper projektu (mvnw / gradlew)
+        if: hashFiles('mvnw', 'gradlew') != ''
+        run: |
+          if [ -f ./mvnw ]; then sh ./mvnw -B -q verify; else sh ./gradlew --no-daemon check; fi
+
+      - name: Shell — shellcheck
+        run: |
+          # -z/-0: nazwa ze spacja nie rozpada sie na 2 argumenty (ops r4). Shebang zsh pomijany jak w hooku PG
+          # (shellcheck go nie obsluguje, SC1071 = czerwien nie do naprawienia; ops r6).
+          git ls-files -z '*.sh' '*.bash' | while IFS= read -r -d '' f; do
+            if head -n1 -- "$f" | grep -q 'zsh'; then echo "::warning::$f: zsh — shellcheck nie obsluguje (niesprawdzony)"; else printf '%s\0' "$f"; fi
+          done | xargs -0 -r shellcheck -S warning
+
+      # Kroki wyzej odpalaja sie po manifescie w KORZENIU repo. Zrodla bez niego (monorepo backend/go.mod, luzne .py)
+      # = job zielony bez sprawdzenia — tu przynajmniej widoczne ostrzezenie (pg-review ops r2). Monorepo: dopisz krok z working-directory.
+      - name: Pokrycie — zrodla bez kroku jezyka
+        if: always()
+        run: |
+          gap() { if [ -n "$(git ls-files "$1" | head -1)" ] && [ ! -e "$2" ]; then echo "::warning::pliki $1 bez $2 w korzeniu — polyglot ich NIE sprawdzil"; fi; }
+          gap '*.go' go.mod; gap '*.rs' Cargo.toml
+          if [ -n "$(git ls-files '*.java' | head -1)" ] && [ ! -e mvnw ] && [ ! -e gradlew ]; then echo "::warning::pliki *.java bez mvnw/gradlew — polyglot ich NIE sprawdzil"; fi
+          if [ -n "$(git ls-files '*.py' | head -1)" ] && [ ! -e pyproject.toml ] && [ ! -e requirements.txt ]; then echo "::warning::pliki *.py bez pyproject.toml/requirements.txt — polyglot ich NIE sprawdzil"; fi
+          if [ -n "$(git ls-files '*.cs' | head -1)" ] && [ -z "$(git ls-files '*.csproj' '*.sln' | head -1)" ]; then echo "::warning::pliki *.cs bez .csproj — polyglot ich NIE sprawdzil"; fi
+          if [ -n "$(git ls-files '*.c' '*.cpp' '*.cc' | head -1)" ]; then echo "::warning::C/C++ — szablon nie ma kroku (system budowania repo); dopisz cmake/make"; fi
+
+  secrets-scan:
+    name: Gitleaks secrets scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      # przypiety digest (v8.30.1) jak akcje po SHA — :latest = cudzy kod w CI bez przegladu (ops-review 2026-10-10)
+      image: zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0  # historia: sekret usuniety pozniejszym commitem nadal jest w repo (cases.md SECRET-IN-HISTORY-PUBLIC)
+      # Skan KAZDEGO NOWEGO commita (PR: base..HEAD, push: before..sha; pierwszy push / nieznany before = cala historia).
+      # Stara historia istniejacych repo NIE jest skanowana z automatu (zakres: dlugu nie sprzatamy bez prosby) — nowe repo
+      # maja wiec pokrycie calej historii od pierwszego commita. Jednorazowy pelny skan: `gitleaks detect --source .`.
+      # Fikstura: `gitleaks:allow` w TEJ linii; zrotowany sekret: `.gitleaksignore` (docs/RUNBOOK.md).
+      - name: Gitleaks (nowe commity + .gitleaksignore)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # gitleaks przy bledzie gita skanuje 0 commitow i konczy 0 („no leaks") — fail-closed tutaj (code-review 2026-10-10)
+          test "$(git rev-list --count HEAD)" -gt 0
+          if [ -n "$BASE_REF" ]; then RANGE="origin/$BASE_REF..HEAD"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then RANGE="$BEFORE..HEAD"
+          else RANGE=""; fi
+          echo "zakres skanu: ${RANGE:-cala historia}"
+          gitleaks detect --source . --redact -v ${RANGE:+--log-opts="$RANGE"}
+          # + drzewo robocze: `git log -p` nie pokazuje diffu commitow merge — sekret wklejony przy rozwiazywaniu
+          # konfliktu ominalby skan zakresu (security-review 2026-10-10). Skan drzewa = dotychczasowe zachowanie floty.
+          gitleaks detect --source . --no-git --redact -v
+
+  security:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Semgrep scan
+        run: semgrep scan --config auto --error --exclude node_modules --exclude dist
+
+  e2e:
+    name: E2E smoke (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: hashFiles('playwright.config.ts', 'playwright.config.js') != ''
+        with:
+          node-version: 20
+
+      - name: Install + smoke test
+        if: hashFiles('playwright.config.ts', 'playwright.config.js') != ''
+        run: |
+          node -e "const p=require('./package.json'); process.exit({...p.dependencies,...p.devDependencies}['@playwright/test']?0:1)" || { echo '::warning::E2E skipped - @playwright/test not in package.json (npm i -D @playwright/test @axe-core/playwright)'; exit 0; }
+          npm ci || npm install
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Observe report (a11y / cta annotations)
+        if: hashFiles('playwright.config.ts', 'playwright.config.js') != '' && always()
+        run: |
+          [ -f e2e-results.json ] || exit 0
+          node -e '
+            const r = require("./e2e-results.json"); const out = ["### E2E observe (a11y / cta)", ""];
+            const walk = (s) => { for (const x of s.suites || []) walk(x); for (const sp of s.specs || []) for (const t of sp.tests || [])
+              for (const a of t.annotations || []) if (/-(observe|enforce)$/.test(a.type)) out.push(`- ${t.projectName} ${sp.title}: ${a.description}`); };
+            walk(r); require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");'
+
+      - name: Upload e2e results
+        if: hashFiles('playwright.config.ts', 'playwright.config.js') != '' && always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-results
+          path: |
+            e2e-results.json
+            test-results
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: No Playwright config
+        if: hashFiles('playwright.config.ts', 'playwright.config.js') == ''
+        run: echo "::warning::E2E smoke skipped - no playwright.config; green CI does not prove the app works (~/.claude/pg/plan-rubric.md step 8)"
+
+  lighthouse:
+    name: Lighthouse (observe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    # OBSERVE (PG T6, 2026-11-07): assertions are "warn" in lighthouserc.json, report in .lighthouseci/ artifact.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: hashFiles('lighthouserc.json') != ''
+        with:
+          node-version: 20
+
+      - name: Build + Lighthouse CI
+        if: hashFiles('lighthouserc.json') != ''
+        run: |
+          node -e "const s=require('./package.json').scripts||{}; process.exit(s.build&&s.preview?0:1)" || { echo '::notice::Lighthouse skipped - package.json needs build and preview scripts (or edit lighthouserc.json startServerCommand)'; exit 0; }
+          npm ci || npm install
+          npm run build
+          npx --yes @lhci/cli@0.16.0 autorun
+
+      - name: Upload Lighthouse report
+        if: hashFiles('lighthouserc.json') != '' && always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lighthouse
+          path: .lighthouseci
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: No Lighthouse config
+        if: hashFiles('lighthouserc.json') == ''
+        run: echo "::notice::Lighthouse skipped - no lighthouserc.json"

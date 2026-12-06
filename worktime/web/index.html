@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="wt-token" content="@TOKEN@">
+<meta name="wt-instance" content="@INSTANCE@">
+<title>Czas pracy</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<div id="offline" class="banner" hidden>Serwer „Czas pracy” nie odpowiada. Zamknij to okno i otwórz ikonę „Czas pracy” ponownie.</div>
+<div class="shell">
+  <aside class="nav" aria-label="Widoki">
+    <div class="brand">Czas pracy</div>
+    <nav id="tabs">
+      <button type="button" data-tab="dzis" id="nav-dzis" class="active">Dziś</button>
+      <button type="button" data-tab="firmy" id="nav-firmy">Firmy</button>
+      <button type="button" data-tab="okresy" id="nav-okresy">Okresy</button>
+      <button type="button" data-tab="zespol" id="nav-zespol">Zespół</button>
+      <button type="button" data-tab="koszt" id="nav-koszt">Koszty</button>
+      <button type="button" data-tab="wpisy" id="nav-wpisy">Wpisy ręczne</button>
+      <button type="button" data-tab="propozycja" id="nav-propozycja">Propozycja do akceptacji <span id="prop-count" class="pill" hidden></span></button>
+      <button type="button" data-tab="sprawdzenie" id="nav-sprawdzenie">Sprawdzenie</button>
+      <button type="button" data-tab="eksport" id="nav-eksport">Eksport</button>
+    </nav>
+    <div class="who" id="who"></div>
+  </aside>
+  <main>
+    <header class="top">
+      <label class="switch">Firma
+        <select id="company"></select>
+      </label>
+      <button type="button" id="refresh" class="ghost">Odśwież</button>
+      <span id="status" class="muted"></span>
+    </header>
+
+    <section id="tab-dzis" class="tab">
+      <h1>Dziś</h1>
+      <div id="now-working" class="card now"></div>
+      <div class="grid2">
+        <div class="card">
+          <h2>Licznik ręczny</h2>
+          <p class="muted">Spotkanie, telefon, praca bez komputera. Firma jest wymagana.</p>
+          <form id="timer-form" novalidate>
+            <div id="timer-idle">
+              <label>Firma <select id="timer-company" required></select></label>
+              <span class="err" id="err-timer-company"></span>
+              <label>Notatka <input id="timer-note" maxlength="200" placeholder="np. spotkanie w biurze"></label>
+              <button type="submit" id="timer-start">Start</button>
+            </div>
+            <div id="timer-running" hidden>
+              <div class="big" id="timer-clock">0:00:00</div>
+              <div id="timer-what" class="muted"></div>
+              <label>Skończyłem o (opcjonalnie) <input id="timer-to" placeholder="HH:MM" maxlength="5"></label>
+              <span class="err" id="err-timer-to"></span>
+              <div class="row">
+                <button type="button" id="timer-stop">Stop i zapisz</button>
+                <button type="button" id="timer-discard" class="ghost danger">Odrzuć</button>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <h2>Dzisiaj per firma i osoba</h2>
+          <div id="today-table"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-firmy" class="tab" hidden>
+      <h1>Firmy</h1>
+      <div class="row">
+        <label>Przedział
+          <select id="gran">
+            <option value="day">dzień</option><option value="week">tydzień</option><option value="month" selected>miesiąc</option>
+          </select>
+        </label>
+        <span class="muted">Tylko czas rozliczany (pewny). Wybór firmy u góry; „Wszystkie firmy” pokazuje zestawienie.</span>
+      </div>
+      <div id="firmy-totals" class="cards"></div>
+      <div id="firmy-table"></div>
+      <h2>Skąd są zatwierdzone dni</h2>
+      <p class="muted">Z rejestru: dni zamrożone same (po starcie liczenia) vs zaakceptowane przez Ciebie z propozycji (godziny obecne), poprawione korektą i o ile zmieniły godziny. Prawdopodobne zostają osobno, nie wchodzą do rozliczanych.</p>
+      <div id="firmy-history"></div>
+      <h2>Dodaj firmę</h2>
+      <form id="np-form" class="card form" novalidate>
+        <p class="muted">Wpisz nazwę: licznik sam poszuka repozytoriów i słów, a potem pokaże, ile godzin z ostatnich 7 dni
+          złapałby z tym mapowaniem. Nic nie jest zapisane, dopóki nie klikniesz „Zapisz firmę”. Wspólnik dostanie ją sam
+          przy najbliższej synchronizacji.</p>
+        <div class="row">
+          <label>Nazwa firmy <input id="np-name" maxlength="80" required><span class="err" id="err-np-name"></span></label>
+          <button type="submit" id="np-suggest" class="ghost">Zaproponuj mapowanie</button>
+        </div>
+        <div id="np-edit" hidden>
+          <div class="fields">
+            <label>Klucz <input id="np-key" maxlength="31" pattern="[a-z][a-z0-9-]{1,30}"></label>
+            <label>Start rozliczania <input id="np-start" type="date"></label>
+            <label class="wide">Słowa (po przecinku) <input id="np-keywords" maxlength="600"></label>
+            <label class="wide">Foldery repozytoriów (po przecinku) <input id="np-paths" maxlength="600"></label>
+            <label class="wide">Repozytoria git (np. github.com/firma/app) <input id="np-repos" maxlength="600"></label>
+            <label class="wide">Domeny klienta (np. firma.pl) <input id="np-domains" maxlength="600"></label>
+          </div>
+          <div id="np-found" class="muted"></div>
+          <div class="row">
+            <button type="button" id="np-preview" class="ghost">Podgląd godzin (7 dni)</button>
+            <button type="button" id="np-save">Zapisz firmę</button>
+          </div>
+          <span class="err" id="err-np-form"></span>
+          <div id="np-result"></div>
+        </div>
+      </form>
+    </section>
+
+    <section id="tab-okresy" class="tab" hidden>
+      <h1>Okresy</h1>
+      <p class="muted">Rozliczany = od startu projektu. Pozostałe okresy są informacyjne i nie trafiają do rozliczenia.
+        Pełne słupki = pewne; obrysowane = prawdopodobne (osobno, nigdy nie doliczane).</p>
+      <div class="legend"><span class="sw human"></span>Ty <span class="sw agent"></span>agenci
+        <span class="sw prob"></span>prawdopodobne</div>
+      <div id="okresy-body"></div>
+    </section>
+
+    <section id="tab-zespol" class="tab" hidden>
+      <h1>Zespół</h1>
+      <div id="zespol-sync"></div>
+      <h2>Suma rozliczana per firma</h2>
+      <div id="zespol-sum"></div>
+    </section>
+
+    <section id="tab-koszt" class="tab" hidden>
+      <h1>Koszty</h1>
+      <p class="muted">Każdy rodzaj kosztu osobno, bez sumowania: to różne rzeczy (porównanie z subskrypcją vs cena
+        listowa minut CI). Tylko ta maszyna; dane nie wychodzą poza komputer.</p>
+      <h2>Agenci (cennik API)</h2>
+      <p class="muted">Ile kosztowałaby praca agentów przypisana do firmy, gdyby szła przez płatne API. Porównanie,
+        nie rachunek: agenci pracują na subskrypcji. Procent limitu tygodniowego to szacunek z jednego pomiaru.</p>
+      <div id="koszt-totals" class="cards"></div>
+      <p id="koszt-note" class="muted"></p>
+      <div id="koszt-table"></div>
+      <h2>GitHub Actions (minuty i cena listowa)</h2>
+      <p class="muted">Minuty jobów w repozytoriach firmy, wycenione cennikiem GitHub dla repozytoriów prywatnych.
+        Cena listowa to nie rachunek: darmowa pula planu może pokryć część albo całość; kwotę netto pokazuje GitHub.
+        Dane z ostatniego <code>worktime ci-sync</code>.</p>
+      <div id="ci-totals" class="cards"></div>
+      <p id="ci-note" class="muted"></p>
+    </section>
+
+    <section id="tab-wpisy" class="tab" hidden>
+      <h1>Wpisy ręczne</h1>
+      <form id="manual-form" class="card form" novalidate>
+        <div class="fields">
+          <label>Firma <select id="m-project" required></select><span class="err" id="err-m-project"></span></label>
+          <label>Data <input id="m-date" type="date" required><span class="err" id="err-m-date"></span></label>
+          <label>Od <input id="m-from" placeholder="HH:MM" maxlength="5" required><span class="err" id="err-m-from"></span></label>
+          <label>Do <input id="m-to" placeholder="HH:MM" maxlength="5"><span class="err" id="err-m-to"></span></label>
+          <label>albo godzin <input id="m-hours" inputmode="decimal" maxlength="6"><span class="err" id="err-m-hours"></span></label>
+          <label>Typ <select id="m-type"></select><span class="err" id="err-m-type"></span></label>
+          <label class="wide">Notatka <input id="m-note" maxlength="200"><span class="err" id="err-m-note"></span></label>
+        </div>
+        <label class="check"><input type="checkbox" id="m-overlap"> świadomie: ten wpis wygrywa z czasem zmierzonym w innej firmie</label>
+        <span class="err" id="err-m-form"></span>
+        <button type="submit" id="m-submit">Dodaj wpis</button>
+      </form>
+      <div id="manual-list"></div>
+    </section>
+
+    <section id="tab-propozycja" class="tab" hidden>
+      <h1>Propozycja do akceptacji</h1>
+      <p class="muted">Dni sprzed uruchomienia licznika na tej maszynie i korekty już zamrożonych dni. Nic z tego nie jest
+        rozliczane, dopóki nie zaakceptujesz. Odrzucone nie wracają.</p>
+      <div class="row">
+        <button type="button" id="prop-accept-sel">Akceptuj zaznaczone</button>
+        <button type="button" id="prop-reject-sel" class="ghost danger">Odrzuć zaznaczone</button>
+        <button type="button" id="prop-accept-all" class="ghost">Akceptuj wszystko</button>
+      </div>
+      <div id="prop-table"></div>
+    </section>
+
+    <section id="tab-sprawdzenie" class="tab" hidden>
+      <h1>Sprawdzenie</h1>
+      <div id="doctor-checks"></div>
+      <h2>Flagi w dniach</h2>
+      <div id="doctor-flags"></div>
+      <h2>Dowody przypisania (przedziały)</h2>
+      <div class="row">
+        <label>Dzień <input type="date" id="ev-date"></label>
+        <label class="check"><input type="checkbox" id="ev-internal"> pokaż pracę nad licznikiem</label>
+        <button type="button" id="ev-load">Pokaż</button>
+      </div>
+      <div id="ev-table"></div>
+    </section>
+
+    <section id="tab-eksport" class="tab" hidden>
+      <h1>Eksport</h1>
+      <div class="card">
+        <div class="fields">
+          <label>Firma <select id="x-project"></select></label>
+          <label>Okres <select id="x-period"></select></label>
+        </div>
+        <div class="row">
+          <a id="x-csv" class="button" href="#" download>Pobierz CSV</a>
+          <a id="x-md" class="button ghost" href="#" download>Pobierz raport (Markdown)</a>
+        </div>
+        <p class="muted">CSV dzienny: kolumny w godzinach i sekundach, ostatni wiersz TOTAL. Raport opisuje metodę i flagi.</p>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

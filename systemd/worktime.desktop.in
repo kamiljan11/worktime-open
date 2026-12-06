@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Czas pracy - Summit
+Comment=Godziny Twoje i agentow w projekcie Summit, dopisywanie godzin recznych (lokalnie)
+Exec=@REPO@/bin/worktime-ui
+Icon=appointment-soon
+Terminal=false
+Categories=Office;
+Actions=stop;
+
+[Desktop Action stop]
+Name=Zatrzymaj serwer
+Exec=@REPO@/bin/worktime-ui stop

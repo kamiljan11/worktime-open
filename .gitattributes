@@ -1,0 +1,8 @@
+# LF everywhere: ledger/days JSON are hashed byte-for-byte; a CRLF checkout on Windows would break the chain
+* text=auto eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

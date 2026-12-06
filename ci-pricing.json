@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "unit": "USD per minute",
+  "source": "GitHub Docs, Actions runner pricing (docs.github.com/en/billing/reference/actions-runner-pricing) and GitHub Actions billing (docs.github.com/en/billing/concepts/product-billing/github-actions), read 2026-11-28; per-SKU prices, no OS multipliers; each job rounded up to a whole minute",
+  "as_of": "2026-11-28",
+  "note": "List price of standard GitHub-hosted runners in private repositories. Public repositories and self-hosted runners cost 0. Larger runners (own labels) are not priced and are counted as unpriced minutes. Included compute per month (a USD amount, not minutes): Free 12, Pro 18, Team 18, Enterprise Cloud 300.",
+  "skus": {
+    "actions_linux": 0.006,
+    "actions_linux_slim": 0.002,
+    "actions_linux_arm": 0.005,
+    "actions_windows": 0.010,
+    "actions_windows_arm": 0.010,
+    "actions_macos": 0.062
+  },
+  "included_usd_per_month": {"free": 12.0, "pro": 18.0, "team": 18.0, "enterprise_cloud": 300.0}
+}

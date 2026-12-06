@@ -1,0 +1,8 @@
+{"total_count": 3, "workflow_runs": [
+  {"id": 101, "name": "Quality Gate", "status": "completed", "conclusion": "success", "run_attempt": 2,
+   "run_started_at": "2026-11-20T09:00:00Z", "updated_at": "2026-11-20T09:20:00Z"},
+  {"id": 102, "name": "Quality Gate", "status": "completed", "conclusion": "failure", "run_attempt": 1,
+   "run_started_at": "2026-11-21T22:58:00Z", "updated_at": "2026-11-21T23:10:00Z"},
+  {"id": 103, "name": "Quality Gate", "status": "in_progress", "conclusion": null, "run_attempt": 1,
+   "run_started_at": "2026-11-22T11:50:00Z", "updated_at": "2026-11-22T11:51:00Z"}
+]}

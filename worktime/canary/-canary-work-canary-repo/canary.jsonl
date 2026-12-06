@@ -1,0 +1,5 @@
+{"type": "user", "uuid": "c-1", "timestamp": "2026-01-05T10:00:00.000Z", "cwd": "/canary/work/canary-repo", "message": {"role": "user", "content": "zr\u00f3b to"}}
+{"type": "assistant", "uuid": "c-2", "timestamp": "2026-01-05T10:01:00.000Z", "cwd": "/canary/work/canary-repo", "message": {"role": "assistant", "content": [{"type": "text", "text": "ok"}], "stop_reason": "tool_use"}}
+{"type": "user", "uuid": "c-3", "timestamp": "2026-01-05T10:01:30.000Z", "cwd": "/canary/work/canary-repo", "message": {"role": "user", "content": "<system-reminder>canary-repo canary</system-reminder>"}}
+{"type": "assistant", "uuid": "c-4", "timestamp": "2026-01-05T10:06:00.000Z", "cwd": "/canary/work/canary-repo", "message": {"role": "assistant", "content": [{"type": "text", "text": "done"}], "stop_reason": "end_turn"}}
+{"type": "api-request", "timestamp": "2026-01-05T10:20:00.000Z"}
