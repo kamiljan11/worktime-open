@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "persons": {
+    "ola": {
+      "name": "Ola Example",
+      "github": "ola-example",
+      "git_authors": [
+        "Ola Example"
+      ]
+    }
+  },
+  "internal": {
+    "path_names": [],
+    "keywords": []
+  }
+}

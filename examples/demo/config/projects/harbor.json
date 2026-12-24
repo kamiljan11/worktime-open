@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "key": "harbor",
+  "client": "Harbor",
+  "label": "Harbor - bakery site",
+  "start": "2026-11-01T00:00:00Z",
+  "end": null,
+  "archived": false,
+  "timezone": "Europe/Oslo",
+  "members": [],
+  "repos": [],
+  "path_names": [
+    "harbor-bakery"
+  ],
+  "keywords": [
+    "harbor"
+  ],
+  "domains": [],
+  "data_remote": "default",
+  "billing_basis": "sum",
+  "rules": {},
+  "prior_periods": []
+}
