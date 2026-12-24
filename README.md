@@ -83,7 +83,7 @@ Past days arrive as a proposal (`python3 -m worktime proposal list`, then `accep
 Your config lives outside the code (`~/.config/worktime/`, Windows `%USERPROFILE%\.config\worktime\`), so updates
 keep applying. **What it reads:** Claude Code transcripts in `~/.claude/projects`, git commits of your project
 folders, and, only if you switch them on, browser history, sent-mail headers and a calendar. **What it sends:** by
-default no work data; the two network contacts are listed below. **Rights:** your own user account, no administrator.
+default no work data; the network contacts are listed under "What `setup` installs" below. **Rights:** your own user account, no administrator.
 **Remove:** `docs/RUNBOOK.md` › "Uninstall", then delete the code folder.
 
 A session counts for a client when its folder, a file or repo it touches, or a prompt naming the client points there
