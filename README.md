@@ -1,40 +1,110 @@
 # worktime
 
-Counts the hours of people and of their AI agents per client project, for billing. Python 3.11+ standard library only,
-no dependencies. Built for a two-person firm (one Linux, one Windows machine) and usable by any person or team that works
-with Claude Code. The user interface, CLI messages and the glossary are in **Polish** (`docs/GLOSSARY.md` maps every
-Polish term to the code name). Each machine measures locally from read-only sources, freezes finished days into a
-hash-chained ledger, and can exchange per-day aggregates with the rest of the team through a `data` branch of a
-**private** git repository (optional; see "Team sync").
+Counts the hours of people and of their AI agents (Claude Code) per client project, for billing. For freelancers
+and small teams who bill clients and work with Claude Code. Python standard library only, no dependencies.
+**The window, the reports and the command messages are in Polish** (`docs/GLOSSARY.md` translates the terms).
 
-Sources (read-only): Claude Code transcripts (`~/.claude/projects`), desktop session metadata, git commits of the project
-repos, an optional presence database, and manual entries (meetings, calls, offline work).
-Raw transcripts and paths never leave the machine (`docs/PRIVACY.md`). Counting rules: `worktime/rules.py`.
+```
+Acme: Ty 0:46, agenci 0:48, suma 1:34, zegarowo 1:13 (rozliczane: suma (Ty + agenci))
+Harbor: Ty 0:21, agenci 0:15, suma 0:36, zegarowo 0:27 (rozliczane: suma (Ty + agenci))
+```
 
-## Set it up for your own company
+That is: per client, your time (`Ty`), agent time (`agenci`), the sum, and the elapsed time (`zegarowo`); the part in
+brackets says which one is billed. Each client also gets CSV files and a Markdown report.
 
-Opening this repo in Claude Code? Ask it to "set up worktime for me": `AGENTS.md` is the step-by-step it follows
-(questions about you, your clients and their folders; it writes the config, runs `--dry-run`, then installs).
-By hand:
+## Try it on sample data (one minute, changes nothing)
 
-1. Clone the code: `git clone https://github.com/kamiljan11/worktime-open.git ~/src/worktime && cd ~/src/worktime`
-   (Windows: any folder, `python` instead of `python3`). Needs Python 3.11+ and git.
-2. Your own config lives outside the code, in `~/.config/worktime/` (Windows: `%USERPROFILE%\.config\worktime\`), so
-   the checkout stays clean and updates still apply. Copy `examples/team.json` there as `team.json` and put yourself in
-   `persons` (the key, e.g. `ola`, is what `--person` takes).
-3. One file per client in `~/.config/worktime/projects/<key>.json` (copy `examples/projects/acme.json`; the file name
-   must equal `key`; `path_names` = names of the folders you work in for that client; `start` is a UTC time like
-   `2026-11-01T00:00:00Z`; `timezone` = your IANA zone, e.g. `Europe/Oslo`: it decides where a day starts and the
-   example's `Europe/Warsaw` is only a default). Each one you create there replaces the repo's (`team.json` and `projects/` independently).
-   Field rules: `worktime/config.py` (`project_from_dict`, `load_team`).
-4. `python3 -m worktime setup --person <key> --dry-run` shows the plan; run it again without `--dry-run`.
-5. `python3 -m worktime report` prints hours per client; `python3 -m worktime ui --open` opens the window.
+Needs Git and Python 3.11+. Ubuntu / Debian:
 
-Measured the same way for everyone: a session counts for a client when its folder, a file or repo it touches, or a
-prompt naming the client points there (`docs/adr/0004`, `docs/adr/0008`). Check with `worktime attribution`.
+<!-- ci: readme-linux -->
+```bash
+sudo apt-get update
+sudo apt-get install -y git python3
+git clone https://github.com/kamiljan11/worktime-open.git ~/src/worktime
+cd ~/src/worktime
+python3 examples/demo/run.py
+```
+
+Windows (PowerShell; install [Git](https://git-scm.com/downloads/win) and [Python](https://www.python.org/downloads/)
+first; checked against their documentation, **not run on Windows for this README**):
+
+```powershell
+git clone https://github.com/kamiljan11/worktime-open.git
+cd worktime-open
+python -m pip install --user tzdata
+python examples/demo/run.py
+```
+
+You see the two lines above and the paths of the report files. The sessions and the clients are invented
+(`examples/demo/`). The demo reads none of your sessions, installs no timer and writes only to
+`<temp folder>/worktime-demo`. The window: `python3 examples/demo/run.py ui --open`, and
+`python3 examples/demo/run.py ui stop` to close it.
+
+## Set it up for your own clients
+
+Opening this repo in Claude Code? Ask it to "set up worktime for me": `AGENTS.md` is the step-by-step it follows.
+By hand, on Linux or macOS, in the folder you cloned (the key `ola` is you; change it in both files and commands):
+
+<!-- ci: readme-linux -->
+```bash
+mkdir -p ~/.config/worktime/projects
+cp examples/team.json ~/.config/worktime/team.json
+cp examples/projects/acme.json ~/.config/worktime/projects/acme.json
+python3 -m worktime setup --person ola --dry-run
+```
+
+On Windows:
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.config\worktime\projects"
+Copy-Item examples\team.json "$env:USERPROFILE\.config\worktime\team.json"
+Copy-Item examples\projects\acme.json "$env:USERPROFILE\.config\worktime\projects\acme.json"
+python -m worktime setup --person ola --dry-run
+```
+
+Then edit the two files before going on:
+
+- `team.json`: yourself in `persons` (name, the author name(s) you use in `git log`). The key is what `--person` takes.
+- `projects/<key>.json`, one file per client (the file name must equal `key`): `path_names` = names of the folders
+  you work in for that client; `start` = when counting starts (UTC, like `2026-11-01T00:00:00Z`); `timezone` = your
+  IANA zone, e.g. `Europe/Oslo` (it decides where a day starts). Field rules: `worktime/config.py`.
+
+Read the plan printed by `--dry-run` and [what `setup` installs](#what-setup-installs-read-before-running-it). Then:
+
+```bash
+python3 -m worktime setup --person ola   # without systemd add --no-schedule
+python3 -m worktime report               # hours per client
+python3 -m worktime ui --open            # the window
+python3 -m worktime doctor               # what is found, what is missing
+```
+
+Past days arrive as a proposal (`python3 -m worktime proposal list`, then `accept`); nothing is billed before that.
+
+Your config lives outside the code (`~/.config/worktime/`, Windows `%USERPROFILE%\.config\worktime\`), so updates
+keep applying. **What it reads:** Claude Code transcripts in `~/.claude/projects`, git commits of your project
+folders, and, only if you switch them on, browser history, sent-mail headers and a calendar. **What it sends:** by
+default no work data; the network contacts are listed under "What `setup` installs" below. **Rights:** your own user account, no administrator.
+**Remove:** `docs/RUNBOOK.md` › "Uninstall", then delete the code folder.
+
+A session counts for a client when its folder, a file or repo it touches, or a prompt naming the client points there
+(`docs/adr/0004`, `docs/adr/0008`). Check with `python3 -m worktime attribution`.
+
+## If something goes wrong
+
+| You see | Way out |
+|---|---|
+| `git: command not found` | Install Git (first commands above). |
+| `cp: cannot create regular file ... No such file or directory` | Run the `mkdir -p ~/.config/worktime/projects` line first. |
+| `[BŁĄD] ... brak systemctl` from `setup` | No systemd here: run `setup` with `--no-schedule` and schedule by cron (`docs/PORTING.md`). |
+| `UWAGA acme: nie znaleziono lokalnego repo` | The client's folder was not found: add `--project-path acme=/full/path`. |
+| A report full of `0:00`, or `BŁĄD transkrypty: nie znaleziono katalogu` in `doctor` | No Claude Code sessions found for that client yet. Check `path_names` and `start`; other folder for transcripts: `WORKTIME_TRANSCRIPTS`. |
+| `No module named pytest` (tests only) | `sudo apt install python3-pytest`, or `pip install pytest ruff` in a virtual environment. |
+
+**Report a problem:** open an [issue](https://github.com/kamiljan11/worktime-open/issues) (leave out client names and
+paths), or write to hello@kamiljan.com. Licence: [MIT](LICENSE).
 
 ## What `setup` installs (read before running it)
-To remove it again: `docs/RUNBOOK.md` › "Uninstall" (per system).
+To remove it again: `docs/RUNBOOK.md` › "Uninstall" (per system). macOS has not been tried on a real Mac.
 
 `setup` is idempotent and never needs a token. It writes `~/.config/worktime/machine.json`, detects local checkouts of
 the projects you are a member of (`--project-path KEY=PATH`, `--scan-root DIR`), backfills the past as a proposal
@@ -74,7 +144,7 @@ New companies added in the window (Firmy › Dodaj firmę) or with `project add`
 ## Updates
 
 The code updates only from the `stable` branch of the repository you cloned, and only by fast-forward (ADR-0009). In
-the original repository CI moves `stable` after a green check; in the public copy no CI runs: `stable` moves with each
+the original repository CI moves `stable` after a green check; in the public copy CI only runs the tests: `stable` moves with each
 release, after the owner's local export gates (leak scan, gitleaks, the full test suite). A team that keeps its own
 private copy of the code creates `stable` once (`git push origin main:stable`) and moves it only after its own tests pass
 (`python3 -m pytest -q`); a bad release is undone by pushing a fixed commit on top, never by moving `stable` back. If you cloned the public upstream, updates are manual by default: `python3 -m worktime update`

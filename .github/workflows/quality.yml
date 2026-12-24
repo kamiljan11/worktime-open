@@ -98,6 +98,22 @@ jobs:
           python -m pytest -q
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+  # The README is the script: the blocks marked "<!-- ci: readme-linux -->" run word for word on a
+  # clean Ubuntu 24.04, with only the clone address replaced by this checkout.
+  readme-linux:
+    name: README on a clean Ubuntu
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    timeout-minutes: 15
+    steps:
+      - name: Tools the runner needs before any checkout
+        run: apt-get update -qq && apt-get install -y -qq sudo git ca-certificates >/dev/null
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Run the README
+        run: |
+          git config --global --add safe.directory '*'
+          bash tools/readme_ci.sh "$GITHUB_WORKSPACE"
+
   polyglot:
     name: Polyglot (Python/Go/Rust/CSharp/PHP/Java/Shell)
     runs-on: ubuntu-latest
